@@ -14,6 +14,7 @@ Files in this folder:
 - 1000 uF, 6.3 V+ electrolytic capacitor (watch polarity), placed right next to the 5V power input (across the supply's 5V and GND, after the fuse)
 - 330 ohm resistor (data line)
 - 3 A fast-blow fuse (blade or glass) in an inline holder on the +5V wire, before the board. Not a PTC: a PTC trips at about twice its hold rating, which is too high for a 5 A supply
+- 1 ON/OFF switch (rocker or toggle) rated at least 5 A at 5 V DC (10 A is better), in the +5V wire after the fuse and before the board. Switch the positive side, not ground
 - 1 momentary push button (animation select)
 - 1 potentiometer, 10 kohm linear (speed knob). Other values also work (see below)
 - Common ground everywhere
@@ -21,7 +22,7 @@ Files in this folder:
 ## Wiring
 | From | To |
 |---|---|
-| PSU 5V (+) | 3 A fuse, then J1 and the 5V rail: strip 1 5V (J2), strip 2 5V (J3), Nano 5V pin, capacitor (+), pot outer leg 1 |
+| PSU 5V (+) | 3 A fuse, then the ON/OFF switch, then J1 and the 5V rail: strip 1 5V (J2), strip 2 5V (J3), Nano 5V pin, capacitor (+), pot outer leg 1 |
 | PSU GND (-) | J1 and the GND rail: strip 1 GND (J2), strip 2 GND (J3), Nano GND, capacitor (-), pot outer leg 2, button leg B |
 | Strip 1 DO (data out) | Strip 2 DIN (data only; power to each strip comes from the rails) |
 | J3 (optional) | Strip 2 power terminal. You can skip J3 and put strip 2's 5V and GND wires under J2's screws with strip 1's |
@@ -44,19 +45,21 @@ Files in this folder:
 A WS2812B draws up to about 60 mA at full white, so 120 LEDs at full white would need 7.2 A, more than the 5 A supply. Brightness is capped at 80/255, giving about 2.3 A worst case, so a 3 A fuse and the 5 A supply have margin. If you raise BRIGHTNESS, keep it at about 100 or below with the 3 A fuse (a 4 A fuse allows about 120). Both strips are powered from the rails (power injection); only the data wire passes from strip 1 to strip 2. JST-SM connectors are rated about 2 A, so use screw terminals or soldered leads for strip power.
 
 ## Animations (button cycles through them; pot sets speed for all)
-1. Blinking (new random color each blink)
-2. Running color (full hue sweep)
-3. Random color lights
-4. Fade in/out (new random color each cycle)
-5. Color wave (full rainbow)
-6. Rain (up to 10 drops, each with its own random color and a fading tail; set `RAIN_REVERSE` if drops fall the wrong way)
+1. Color hold (first animation after power-up; solid colors with no fades: one prominent random color on about 70% of the LEDs and 3 other random solid colors scattered on the rest, about 25 LEDs twinkling toward white, and every 30 s the strip snaps to a new look; set `HOLD_MS`, `PROMINENT_PCT`, `ACCENTS`, `TWINKLES`, `TWINKLE_SPEED`)
+2. Center wave (rainbow bands spread from the middle outward to both ends; set `CENTER_BANDS` for more bands)
+3. Blinking (new random color each blink)
+4. Running color (full hue sweep)
+5. Random color lights
+6. Fade in/out (new random color each cycle)
+7. Color wave (full rainbow)
+8. Rain (up to 10 drops, each with its own random color and a fading tail; set `RAIN_REVERSE` if drops fall the wrong way)
 
 All animations use the full color range: any hue with random saturation (pastels and vivid colors), gamma corrected. Colors are limited only by the brightness cap.
 
 ## Sketch (Adafruit NeoPixel library)
 ```cpp
 // Neopixel Christmas light - Arduino Nano V3.0 + WS2812B strip
-// Button on D2 cycles through 6 animations.
+// Button on D2 cycles through 8 animations.
 // Potentiometer wiper on A0 controls animation speed (works with any pot value).
 // Requires: Adafruit NeoPixel library (Library Manager).
 
@@ -76,7 +79,7 @@ All animations use the full color range: any hue with random saturation (pastels
 
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-const uint8_t NUM_MODES = 6;
+const uint8_t NUM_MODES = 8;
 uint8_t mode = 0;
 bool lastBtn = HIGH;
 unsigned long lastPress = 0, lastStep = 0, step = 0;
@@ -117,7 +120,20 @@ void checkButton() {
   lastBtn = b;
 }
 
-// 0: blinking, a new random color each blink
+#define CENTER_BANDS 1   // rainbow bands visible on each half of the strip
+
+// 1: center wave - rainbow bands spread from the middle outward to both ends
+void centerWave() {
+  if (!due(20)) return;
+  for (int i = 0; i < NUM_LEDS; i++) {
+    int d2 = abs(2 * i - (NUM_LEDS - 1));   // distance from the middle, in half-LEDs
+    uint16_t hue = (uint16_t)(step * 256) - (uint32_t)d2 * 65536UL * CENTER_BANDS / NUM_LEDS;
+    strip.setPixelColor(i, strip.gamma32(strip.ColorHSV(hue)));
+  }
+  strip.show(); step++;
+}
+
+// 2: blinking, a new random color each blink
 void blinkRGB() {
   if (!due(400)) return;
   if (step % 2) strip.clear();
@@ -125,7 +141,7 @@ void blinkRGB() {
   strip.show(); step++;
 }
 
-// 1: running color
+// 3: running color
 void running() {
   if (!due(60)) return;
   strip.clear();
@@ -133,7 +149,7 @@ void running() {
   strip.show(); step++;
 }
 
-// 2: random colors
+// 4: random colors
 void randomLights() {
   if (!due(120)) return;
   strip.setPixelColor(random(NUM_LEDS), randomColor());
@@ -141,7 +157,7 @@ void randomLights() {
   strip.show();
 }
 
-// 3: fade in/out, a new random color each cycle
+// 5: fade in/out, a new random color each cycle
 uint16_t fadeHue = 0;
 uint8_t fadeSat = 255;
 void fadeInOut() {
@@ -153,7 +169,7 @@ void fadeInOut() {
   strip.show(); step++;
 }
 
-// 4: color wave
+// 6: color wave
 void colorWave() {
   if (!due(20)) return;
   for (int i = 0; i < NUM_LEDS; i++) {
@@ -170,7 +186,7 @@ struct Drop { int16_t pos; uint8_t speed; uint16_t hue; uint8_t sat; bool on; };
 Drop drops[MAX_DROPS];
 uint8_t rainBuf[NUM_LEDS][3];
 
-// 5: rain, each drop has its own random color and fading tail
+// 7: rain, each drop has its own random color and fading tail
 void rain() {
   if (step == 0) {                       // first run after the button press
     memset(rainBuf, 0, sizeof(rainBuf));
@@ -217,6 +233,52 @@ void rain() {
   strip.show();
 }
 
+#define HOLD_MS        30000UL   // how long each look stays on
+#define PROMINENT_PCT  70        // % of LEDs that get the prominent color
+#define ACCENTS        3         // number of other solid colors scattered on the rest
+#define TWINKLES       25        // LEDs twinkling at the same time
+#define TWINKLE_SPEED  32        // bigger = faster sparkle
+
+// 0: solid colors, no fades. One prominent color covers most LEDs, a few other
+//    solid colors are scattered on the rest, and ~25 LEDs twinkle toward white.
+//    Every HOLD_MS the whole strip snaps to a new prominent color and a new scatter.
+void colorHold() {
+  static uint16_t palHue[ACCENTS + 1];   // [0] = prominent color, [1..] = accents
+  static uint8_t  palSat[ACCENTS + 1];
+  static uint32_t palCol[ACCENTS + 1];
+  static uint8_t  which[NUM_LEDS];       // which palette color each LED uses
+  static unsigned long holdStart;
+  static uint8_t  twLed[TWINKLES];       // which LED each twinkle is on
+  static int16_t  twT[TWINKLES];         // sparkle progress; negative = waiting to start
+
+  if (step == 0 || millis() - holdStart >= HOLD_MS) {   // first run, or time for a new look
+    for (uint8_t c = 0; c <= ACCENTS; c++) {
+      palHue[c] = random(65536); palSat[c] = random(110, 256);
+      palCol[c] = strip.gamma32(strip.ColorHSV(palHue[c], palSat[c], 255));
+    }
+    for (int i = 0; i < NUM_LEDS; i++)
+      which[i] = (random(100) < PROMINENT_PCT) ? 0 : random(1, ACCENTS + 1);
+    if (step == 0)
+      for (uint8_t i = 0; i < TWINKLES; i++) { twLed[i] = random(NUM_LEDS); twT[i] = -random(300); }
+    holdStart = millis();
+    step = 1;
+  }
+  if (!due(20)) return;
+
+  for (int i = 0; i < NUM_LEDS; i++) strip.setPixelColor(i, palCol[which[i]]);
+  for (uint8_t i = 0; i < TWINKLES; i++) {
+    twT[i] += TWINKLE_SPEED;
+    if (twT[i] >= 510) { twLed[i] = random(NUM_LEDS); twT[i] = -random(150); }
+    if (twT[i] > 0) {
+      uint8_t c = which[twLed[i]];
+      uint8_t b = twT[i] < 255 ? twT[i] : 510 - twT[i];            // 0..255..0
+      uint8_t s = (uint32_t)palSat[c] * (255 - b) / 255;           // fades toward white
+      strip.setPixelColor(twLed[i], strip.gamma32(strip.ColorHSV(palHue[c], s, 255)));
+    }
+  }
+  strip.show();
+}
+
 void setup() {
   randomSeed(analogRead(A1));   // A1 is unconnected, so noise gives a different seed each power-up
   pinMode(BUTTON_PIN, INPUT_PULLUP);
@@ -228,12 +290,14 @@ void setup() {
 void loop() {
   checkButton();
   switch (mode) {
-    case 0: blinkRGB();     break;
-    case 1: running();      break;
-    case 2: randomLights(); break;
-    case 3: fadeInOut();    break;
-    case 4: colorWave();    break;
-    case 5: rain();         break;
+    case 0: colorHold();     break;
+    case 1: centerWave();    break;
+    case 2: blinkRGB();      break;
+    case 3: running();       break;
+    case 4: randomLights();  break;
+    case 5: fadeInOut();     break;
+    case 6: colorWave();     break;
+    case 7: rain();          break;
   }
 }
 ```

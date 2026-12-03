@@ -1,5 +1,5 @@
 // Neopixel Christmas light - Arduino Nano V3.0 + WS2812B strip
-// Button on D2 cycles through 6 animations.
+// Button on D2 cycles through 8 animations.
 // Potentiometer wiper on A0 controls animation speed (works with any pot value).
 // Requires: Adafruit NeoPixel library (Library Manager).
 
@@ -19,7 +19,7 @@
 
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-const uint8_t NUM_MODES = 6;
+const uint8_t NUM_MODES = 8;
 uint8_t mode = 0;
 bool lastBtn = HIGH;
 unsigned long lastPress = 0, lastStep = 0, step = 0;
@@ -60,7 +60,20 @@ void checkButton() {
   lastBtn = b;
 }
 
-// 0: blinking, a new random color each blink
+#define CENTER_BANDS 1   // rainbow bands visible on each half of the strip
+
+// 1: center wave - rainbow bands spread from the middle outward to both ends
+void centerWave() {
+  if (!due(20)) return;
+  for (int i = 0; i < NUM_LEDS; i++) {
+    int d2 = abs(2 * i - (NUM_LEDS - 1));   // distance from the middle, in half-LEDs
+    uint16_t hue = (uint16_t)(step * 256) - (uint32_t)d2 * 65536UL * CENTER_BANDS / NUM_LEDS;
+    strip.setPixelColor(i, strip.gamma32(strip.ColorHSV(hue)));
+  }
+  strip.show(); step++;
+}
+
+// 2: blinking, a new random color each blink
 void blinkRGB() {
   if (!due(400)) return;
   if (step % 2) strip.clear();
@@ -68,7 +81,7 @@ void blinkRGB() {
   strip.show(); step++;
 }
 
-// 1: running color
+// 3: running color
 void running() {
   if (!due(60)) return;
   strip.clear();
@@ -76,7 +89,7 @@ void running() {
   strip.show(); step++;
 }
 
-// 2: random colors
+// 4: random colors
 void randomLights() {
   if (!due(120)) return;
   strip.setPixelColor(random(NUM_LEDS), randomColor());
@@ -84,7 +97,7 @@ void randomLights() {
   strip.show();
 }
 
-// 3: fade in/out, a new random color each cycle
+// 5: fade in/out, a new random color each cycle
 uint16_t fadeHue = 0;
 uint8_t fadeSat = 255;
 void fadeInOut() {
@@ -96,7 +109,7 @@ void fadeInOut() {
   strip.show(); step++;
 }
 
-// 4: color wave
+// 6: color wave
 void colorWave() {
   if (!due(20)) return;
   for (int i = 0; i < NUM_LEDS; i++) {
@@ -113,7 +126,7 @@ struct Drop { int16_t pos; uint8_t speed; uint16_t hue; uint8_t sat; bool on; };
 Drop drops[MAX_DROPS];
 uint8_t rainBuf[NUM_LEDS][3];
 
-// 5: rain, each drop has its own random color and fading tail
+// 7: rain, each drop has its own random color and fading tail
 void rain() {
   if (step == 0) {                       // first run after the button press
     memset(rainBuf, 0, sizeof(rainBuf));
@@ -160,6 +173,52 @@ void rain() {
   strip.show();
 }
 
+#define HOLD_MS        30000UL   // how long each look stays on
+#define PROMINENT_PCT  100        // % of LEDs that get the prominent color
+#define ACCENTS        10         // number of other solid colors scattered on the rest
+#define TWINKLES       25        // LEDs twinkling at the same time
+#define TWINKLE_SPEED  28        // bigger = faster sparkle
+
+// 0: solid colors, no fades. One prominent color covers most LEDs, a few other
+//    solid colors are scattered on the rest, and ~25 LEDs twinkle toward white.
+//    Every HOLD_MS the whole strip snaps to a new prominent color and a new scatter.
+void colorHold() {
+  static uint16_t palHue[ACCENTS + 1];   // [0] = prominent color, [1..] = accents
+  static uint8_t  palSat[ACCENTS + 1];
+  static uint32_t palCol[ACCENTS + 1];
+  static uint8_t  which[NUM_LEDS];       // which palette color each LED uses
+  static unsigned long holdStart;
+  static uint8_t  twLed[TWINKLES];       // which LED each twinkle is on
+  static int16_t  twT[TWINKLES];         // sparkle progress; negative = waiting to start
+
+  if (step == 0 || millis() - holdStart >= HOLD_MS) {   // first run, or time for a new look
+    for (uint8_t c = 0; c <= ACCENTS; c++) {
+      palHue[c] = random(65536); palSat[c] = random(110, 256);
+      palCol[c] = strip.gamma32(strip.ColorHSV(palHue[c], palSat[c], 255));
+    }
+    for (int i = 0; i < NUM_LEDS; i++)
+      which[i] = (random(100) < PROMINENT_PCT) ? 0 : random(1, ACCENTS + 1);
+    if (step == 0)
+      for (uint8_t i = 0; i < TWINKLES; i++) { twLed[i] = random(NUM_LEDS); twT[i] = -random(300); }
+    holdStart = millis();
+    step = 1;
+  }
+  if (!due(20)) return;
+
+  for (int i = 0; i < NUM_LEDS; i++) strip.setPixelColor(i, palCol[which[i]]);
+  for (uint8_t i = 0; i < TWINKLES; i++) {
+    twT[i] += TWINKLE_SPEED;
+    if (twT[i] >= 510) { twLed[i] = random(NUM_LEDS); twT[i] = -random(150); }
+    if (twT[i] > 0) {
+      uint8_t c = which[twLed[i]];
+      uint8_t b = twT[i] < 255 ? twT[i] : 510 - twT[i];            // 0..255..0
+      uint8_t s = (uint32_t)palSat[c] * (255 - b) / 255;           // fades toward white
+      strip.setPixelColor(twLed[i], strip.gamma32(strip.ColorHSV(palHue[c], s, 255)));
+    }
+  }
+  strip.show();
+}
+
 void setup() {
   randomSeed(analogRead(A1));   // A1 is unconnected, so noise gives a different seed each power-up
   pinMode(BUTTON_PIN, INPUT_PULLUP);
@@ -171,11 +230,13 @@ void setup() {
 void loop() {
   checkButton();
   switch (mode) {
-    case 0: blinkRGB();     break;
-    case 1: running();      break;
-    case 2: randomLights(); break;
-    case 3: fadeInOut();    break;
-    case 4: colorWave();    break;
-    case 5: rain();         break;
+    case 0: colorHold();     break;
+    case 1: centerWave();    break;
+    case 2: blinkRGB();      break;
+    case 3: running();       break;
+    case 4: randomLights();  break;
+    case 5: fadeInOut();     break;
+    case 6: colorWave();     break;
+    case 7: rain();          break;
   }
 }

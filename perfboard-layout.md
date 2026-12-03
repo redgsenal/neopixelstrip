@@ -11,6 +11,7 @@ The Nano sits in the middle of the board, USB end at the top. J2 (strip 1) is at
 | N1 | Arduino Nano in two 15-pin female sockets | left pins col 9, right pins col 15, rows 9-23 (USB end at row 9) |
 | J1 | 2-position screw terminal (5.08 mm), wire entry facing down | (11,29) +5V, (13,29) GND |
 | F1 | 3 A fuse in an inline holder on the +5V wire BEFORE J1 (not on the board, not a PTC) | off-board |
+| S1 | ON/OFF switch, rated at least 5 A at 5 V DC, in the +5V wire after F1 and before J1 (switch the positive, not ground) | off-board |
 | C1 | 1000 uF 6.3 V+ electrolytic, next to J1 | (9,27) +, (9,25) - |
 | J2 | 3-position screw terminal for strip 1, wire entry facing up | (13,3) DIN, (15,3) 5V, (17,3) GND |
 | J3 (optional) | 2-position screw terminal for strip 2 power, wire entry facing up. Leave it out and put strip 2's power wires under J2's 5V and GND screws instead (two wires per screw) | (5,3) GND, (7,3) 5V |
