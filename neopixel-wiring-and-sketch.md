@@ -45,21 +45,22 @@ Files in this folder:
 A WS2812B draws up to about 60 mA at full white, so 120 LEDs at full white would need 7.2 A, more than the 5 A supply. Brightness is capped at 80/255, giving about 2.3 A worst case, so a 3 A fuse and the 5 A supply have margin. If you raise BRIGHTNESS, keep it at about 100 or below with the 3 A fuse (a 4 A fuse allows about 120). Both strips are powered from the rails (power injection); only the data wire passes from strip 1 to strip 2. JST-SM connectors are rated about 2 A, so use screw terminals or soldered leads for strip power.
 
 ## Animations (button cycles through them; pot sets speed for all)
-1. Color hold (first animation after power-up; solid colors with no fades: one prominent random color on about 70% of the LEDs and 3 other random solid colors scattered on the rest, about 25 LEDs twinkling toward white, and every 30 s the strip snaps to a new look; set `HOLD_MS`, `PROMINENT_PCT`, `ACCENTS`, `TWINKLES`, `TWINKLE_SPEED`)
-2. Center wave (rainbow bands spread from the middle outward to both ends; set `CENTER_BANDS` for more bands)
-3. Blinking (new random color each blink)
-4. Running color (full hue sweep)
-5. Random color lights
-6. Fade in/out (new random color each cycle)
-7. Color wave (full rainbow)
-8. Rain (up to 10 drops, each with its own random color and a fading tail; set `RAIN_REVERSE` if drops fall the wrong way)
+1. Center pulse waves (first animation after power-up; solid bands 5 LEDs wide leave the middle and travel outward to both ends, one color per wave; set `WAVE_LEN`, `WAVE_GAP`, `WAVE_HUE_STEP`)
+2. Color hold (solid colors with no fades: one prominent random color on `PROMINENT_PCT` of the LEDs and `ACCENTS` other random solid colors scattered on the rest, `TWINKLES` LEDs twinkling toward white, and every 30 s the strip snaps to a new look; set `HOLD_MS`, `PROMINENT_PCT`, `ACCENTS`, `TWINKLES`, `TWINKLE_SPEED`)
+3. Center wave (rainbow bands spread from the middle outward to both ends; set `CENTER_BANDS` for more bands)
+4. Blinking (new random color each blink)
+5. Running color (full hue sweep)
+6. Random color lights
+7. Fade in/out (new random color each cycle)
+8. Color wave (full rainbow)
+9. Rain (up to 10 drops, each with its own random color and a fading tail; set `RAIN_REVERSE` if drops fall the wrong way)
 
 All animations use the full color range: any hue with random saturation (pastels and vivid colors), gamma corrected. Colors are limited only by the brightness cap.
 
 ## Sketch (Adafruit NeoPixel library)
 ```cpp
 // Neopixel Christmas light - Arduino Nano V3.0 + WS2812B strip
-// Button on D2 cycles through 8 animations.
+// Button on D2 cycles through 9 animations.
 // Potentiometer wiper on A0 controls animation speed (works with any pot value).
 // Requires: Adafruit NeoPixel library (Library Manager).
 
@@ -79,7 +80,7 @@ All animations use the full color range: any hue with random saturation (pastels
 
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
-const uint8_t NUM_MODES = 8;
+const uint8_t NUM_MODES = 9;
 uint8_t mode = 0;
 bool lastBtn = HIGH;
 unsigned long lastPress = 0, lastStep = 0, step = 0;
@@ -122,7 +123,7 @@ void checkButton() {
 
 #define CENTER_BANDS 1   // rainbow bands visible on each half of the strip
 
-// 1: center wave - rainbow bands spread from the middle outward to both ends
+// 2: center wave - rainbow bands spread from the middle outward to both ends
 void centerWave() {
   if (!due(20)) return;
   for (int i = 0; i < NUM_LEDS; i++) {
@@ -133,7 +134,7 @@ void centerWave() {
   strip.show(); step++;
 }
 
-// 2: blinking, a new random color each blink
+// 3: blinking, a new random color each blink
 void blinkRGB() {
   if (!due(400)) return;
   if (step % 2) strip.clear();
@@ -141,7 +142,7 @@ void blinkRGB() {
   strip.show(); step++;
 }
 
-// 3: running color
+// 4: running color
 void running() {
   if (!due(60)) return;
   strip.clear();
@@ -149,7 +150,7 @@ void running() {
   strip.show(); step++;
 }
 
-// 4: random colors
+// 5: random colors
 void randomLights() {
   if (!due(120)) return;
   strip.setPixelColor(random(NUM_LEDS), randomColor());
@@ -157,7 +158,7 @@ void randomLights() {
   strip.show();
 }
 
-// 5: fade in/out, a new random color each cycle
+// 6: fade in/out, a new random color each cycle
 uint16_t fadeHue = 0;
 uint8_t fadeSat = 255;
 void fadeInOut() {
@@ -169,7 +170,7 @@ void fadeInOut() {
   strip.show(); step++;
 }
 
-// 6: color wave
+// 7: color wave
 void colorWave() {
   if (!due(20)) return;
   for (int i = 0; i < NUM_LEDS; i++) {
@@ -186,7 +187,7 @@ struct Drop { int16_t pos; uint8_t speed; uint16_t hue; uint8_t sat; bool on; };
 Drop drops[MAX_DROPS];
 uint8_t rainBuf[NUM_LEDS][3];
 
-// 7: rain, each drop has its own random color and fading tail
+// 8: rain, each drop has its own random color and fading tail
 void rain() {
   if (step == 0) {                       // first run after the button press
     memset(rainBuf, 0, sizeof(rainBuf));
@@ -234,12 +235,12 @@ void rain() {
 }
 
 #define HOLD_MS        30000UL   // how long each look stays on
-#define PROMINENT_PCT  70        // % of LEDs that get the prominent color
-#define ACCENTS        3         // number of other solid colors scattered on the rest
+#define PROMINENT_PCT  100        // % of LEDs that get the prominent color
+#define ACCENTS        10         // number of other solid colors scattered on the rest
 #define TWINKLES       25        // LEDs twinkling at the same time
-#define TWINKLE_SPEED  32        // bigger = faster sparkle
+#define TWINKLE_SPEED  28        // bigger = faster sparkle
 
-// 0: solid colors, no fades. One prominent color covers most LEDs, a few other
+// 1: solid colors, no fades. One prominent color covers most LEDs, a few other
 //    solid colors are scattered on the rest, and ~25 LEDs twinkle toward white.
 //    Every HOLD_MS the whole strip snaps to a new prominent color and a new scatter.
 void colorHold() {
@@ -279,6 +280,30 @@ void colorHold() {
   strip.show();
 }
 
+#define WAVE_LEN       5         // LEDs in each wave
+#define WAVE_GAP       0         // dark LEDs between waves (0 = waves touch)
+#define WAVE_HUE_STEP  40503     // hue jump from one wave to the next (out of 65536); ~golden angle = always clearly different
+
+// 0: center pulse waves - solid bands, WAVE_LEN LEDs wide, leave the middle and travel
+//    outward to both ends. Each wave has its own color.
+void pulseWaves() {
+  static uint16_t startHue;
+  if (step == 0) { startHue = random(65536); step = 1; }   // first run after the button press
+  if (!due(60)) return;
+  const int period = WAVE_LEN + WAVE_GAP;
+  for (int i = 0; i < NUM_LEDS; i++) {
+    int d = (i < NUM_LEDS / 2) ? NUM_LEDS / 2 - 1 - i : i - NUM_LEDS / 2;   // 0 = next to the middle
+    long age = (long)step - d;                                               // how long since a wave reached this LED
+    uint32_t col = 0;
+    if (age >= 0 && age % period < WAVE_LEN) {
+      uint16_t hue = startHue + (uint16_t)((uint32_t)(age / period) * WAVE_HUE_STEP);
+      col = strip.gamma32(strip.ColorHSV(hue, 255, 255));
+    }
+    strip.setPixelColor(i, col);
+  }
+  strip.show(); step++;
+}
+
 void setup() {
   randomSeed(analogRead(A1));   // A1 is unconnected, so noise gives a different seed each power-up
   pinMode(BUTTON_PIN, INPUT_PULLUP);
@@ -290,14 +315,15 @@ void setup() {
 void loop() {
   checkButton();
   switch (mode) {
-    case 0: colorHold();     break;
-    case 1: centerWave();    break;
-    case 2: blinkRGB();      break;
-    case 3: running();       break;
-    case 4: randomLights();  break;
-    case 5: fadeInOut();     break;
-    case 6: colorWave();     break;
-    case 7: rain();          break;
+    case 0: pulseWaves();    break;
+    case 1: colorHold();     break;
+    case 2: centerWave();    break;
+    case 3: blinkRGB();      break;
+    case 4: running();       break;
+    case 5: randomLights();  break;
+    case 6: fadeInOut();     break;
+    case 7: colorWave();     break;
+    case 8: rain();          break;
   }
 }
 ```
