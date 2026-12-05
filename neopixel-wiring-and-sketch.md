@@ -57,6 +57,9 @@ A WS2812B draws up to about 60 mA at full white, so 120 LEDs at full white would
 
 All animations use the full color range: any hue with random saturation (pastels and vivid colors), gamma corrected. Colors are limited only by the brightness cap.
 
+## Auto-advance
+Every 3 minutes the sketch switches to a random animation that is neither the current one nor the previous one. The interval is the global variable `autoMinutes` near the top of the sketch: type the number of whole minutes (3 = every 3 minutes, 0 = auto-advance off). The button still moves to the next animation in order, and it restarts the 3-minute countdown. Button presses also count for the "previous animation" rule.
+
 ## Sketch (Adafruit NeoPixel library)
 ```cpp
 // Neopixel Christmas light - Arduino Nano V3.0 + WS2812B strip
@@ -82,6 +85,13 @@ Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
 const uint8_t NUM_MODES = 9;
 uint8_t mode = 0;
+uint8_t prevMode = 255;                 // the animation before this one (255 = none yet)
+
+// Auto-advance: every autoMinutes minutes the sketch jumps to a random animation that is
+// neither the current one nor the previous one. Just type the number of minutes (0 = off).
+// Can also be changed in code while running.
+unsigned long autoMinutes = 3;
+unsigned long modeStart = 0;            // when the current animation started
 bool lastBtn = HIGH;
 unsigned long lastPress = 0, lastStep = 0, step = 0;
 
@@ -109,16 +119,30 @@ bool due(unsigned long interval) {
   return false;
 }
 
+// Switch to another animation: remember the old one, reset, restart the auto-advance timer.
+void changeMode(uint8_t newMode) {
+  prevMode = mode;
+  mode = newMode;
+  step = 0;
+  strip.clear();
+  strip.show();
+  modeStart = millis();
+}
+
 void checkButton() {
   bool b = digitalRead(BUTTON_PIN);
   if (lastBtn == HIGH && b == LOW && millis() - lastPress > 200) {
     lastPress = millis();
-    mode = (mode + 1) % NUM_MODES;
-    step = 0;
-    strip.clear();
-    strip.show();
+    changeMode((mode + 1) % NUM_MODES);
   }
   lastBtn = b;
+}
+
+void checkAutoAdvance() {
+  if (autoMinutes == 0 || millis() - modeStart < autoMinutes * 60000UL) return;
+  uint8_t next;
+  do { next = random(NUM_MODES); } while (next == mode || next == prevMode);
+  changeMode(next);
 }
 
 #define CENTER_BANDS 1   // rainbow bands visible on each half of the strip
@@ -314,6 +338,7 @@ void setup() {
 
 void loop() {
   checkButton();
+  checkAutoAdvance();
   switch (mode) {
     case 0: pulseWaves();    break;
     case 1: colorHold();     break;
