@@ -19,6 +19,34 @@ Files in this folder:
 - 1 potentiometer, 10 kohm linear (speed knob). Other values also work (see below)
 - Common ground everywhere
 
+## Libraries and board setup
+- Download the Arduino IDE (version 2 is the current one; Windows, macOS and Linux): https://www.arduino.cc/en/software
+- Install guide for the IDE: https://docs.arduino.cc/software/ide-v2/tutorials/getting-started/ide-v2-downloading-and-installing/
+- Library needed: **Adafruit NeoPixel** (the only one). In the Arduino IDE open Sketch > Include Library > Manage Libraries, search "Adafruit NeoPixel" and click Install. If it asks to install dependencies, accept.
+- Adafruit NeoPixel library source and notes: https://github.com/adafruit/Adafruit_NeoPixel
+- Built-in, no install: `Arduino.h` and the standard C/C++ functions the sketch uses (`millis`, `random`, `analogRead`, `memset`, `abs`).
+- Board: Arduino Nano, processor ATmega328P. Many Nano V3.0 clones need "ATmega328P (Old Bootloader)". Pick the COM port of the Nano. Clones with a CH340 USB chip need the CH340 driver on Windows.
+- Unplug the 5V power supply before uploading over USB.
+- How to install and update libraries in the IDE (official guides): https://docs.arduino.cc/software/ide-v2/tutorials/ide-v2-installing-a-library/ and https://support.arduino.cc/hc/en-us/articles/5145457742236-Install-libraries-in-the-Arduino-IDE
+  - Open the Library Manager from the left sidebar (the books icon) or Tools > Manage Libraries.
+  - To update: open the Library Manager, search "Adafruit NeoPixel". If a newer version exists, the button shows Update instead of Remove; click it. You can also press Ctrl+Shift+P, type "Update" and pick "Check for Arduino Updates" (it also checks libraries).
+  - To check the installed version, search "Adafruit NeoPixel" in the Library Manager. If the sketch fails to compile after an update, you can install an earlier version from the version drop-down next to the Install button.
+  - IDE 1.8.x users: Sketch > Include Library > Manage Libraries, same steps.
+
+## Troubleshooting: "Unknown USB device" / no COM port
+Windows shows "Unknown USB Device" (or "USB device not recognized") and the Nano never appears under Tools > Port. Work through these in order and stop when the Nano shows up in Device Manager under Ports (COM & LPT) as "USB-SERIAL CH340 (COMn)".
+1. **Isolate the Nano.** Unplug the 5V power supply and disconnect everything from the Nano (strip data wire, button, pot, perfboard). Plug in the bare Nano by USB. If it is recognized now, something on the perfboard (a solder bridge or short on 5V/GND, or the 5V supply feeding the 5V pin) is the cause: check the board for shorts before reconnecting.
+2. **Try another USB cable.** Many mini-USB cables are charge-only and have no data wires. Use a short cable you know carries data (one that came with a phone or camera).
+3. **Try another USB port.** Plug directly into the computer (no hub), preferably a USB 2.0 port. Restart the PC if the port was in use.
+4. **Install the CH340 driver.** Most Nano V3.0 clones use a CH340 USB chip and Windows has no built-in driver for it. Download the WCH `CH341SER.EXE` driver (or follow SparkFun's guide: https://learn.sparkfun.com/tutorials/how-to-install-ch340-drivers), run it, click Uninstall first and then Install, then unplug and re-plug the Nano.
+5. **Update the driver by hand.** Device Manager > Other devices > Unknown device > right-click > Update driver > Browse my computer > "Let me pick" > browse to the extracted driver folder and choose the `CH341SER.INF` file.
+6. **Remove stale entries.** In Device Manager use View > Show hidden devices, uninstall any grayed-out CH340, USB Serial or Unknown entries, then unplug and re-plug the Nano.
+7. **Windows 11 power setting.** Power Options > Change plan settings > Change advanced settings > USB settings > turn off "USB selective suspend", then re-plug the Nano.
+8. **Check the chip.** If Device Manager shows "FT232R USB UART" instead of CH340, the board uses an FTDI chip and needs the FTDI driver, not the CH340 one (the Arduino IDE installs it).
+9. **Still unknown?** Try another computer. If it also fails there, the Nano's USB chip or USB connector is probably damaged, so replace the Nano.
+
+Once the COM port appears: Tools > Board > Arduino Nano, Tools > Processor > ATmega328P (Old Bootloader) if the upload fails with "not in sync", and unplug the 5V supply before uploading.
+
 ## Wiring
 | From | To |
 |---|---|
@@ -58,9 +86,9 @@ A WS2812B draws up to about 60 mA at full white, so 120 LEDs at full white would
 All animations use the full color range: any hue with random saturation (pastels and vivid colors), gamma corrected. Colors are limited only by the brightness cap.
 
 ## Auto-advance
-Every 3 minutes the sketch switches to a random animation that is neither the current one nor the previous one. The interval is the global variable `autoMinutes` near the top of the sketch: type the number of whole minutes (3 = every 3 minutes, 0 = auto-advance off). The button still moves to the next animation in order, and it restarts the 3-minute countdown. Button presses also count for the "previous animation" rule.
+Every `autoMinutes` minutes the sketch switches to a random animation that is neither the current one nor the previous one. `autoMinutes` is a global variable near the top of the sketch: type the number of whole minutes (0 = auto-advance off). It is currently set to 1 (every minute); set it to 3 for a 3-minute cycle. The button still moves to the next animation in order, and it restarts the countdown. Button presses also count for the "previous animation" rule.
 
-## Sketch (Adafruit NeoPixel library)
+## Sketch (needs the Adafruit NeoPixel library)
 ```cpp
 // Neopixel Christmas light - Arduino Nano V3.0 + WS2812B strip
 // Button on D2 cycles through 9 animations.
@@ -90,7 +118,7 @@ uint8_t prevMode = 255;                 // the animation before this one (255 = 
 // Auto-advance: every autoMinutes minutes the sketch jumps to a random animation that is
 // neither the current one nor the previous one. Just type the number of minutes (0 = off).
 // Can also be changed in code while running.
-unsigned long autoMinutes = 3;
+unsigned long autoMinutes = 1;
 unsigned long modeStart = 0;            // when the current animation started
 bool lastBtn = HIGH;
 unsigned long lastPress = 0, lastStep = 0, step = 0;
